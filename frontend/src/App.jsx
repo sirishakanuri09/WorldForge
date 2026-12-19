@@ -1,6 +1,6 @@
 ﻿import { useState, useEffect, useRef } from "react";
 import {
-  Globe, Upload, Play, Pause, Square, Image, Gamepad2,
+  Globe, Upload, Play, Square, Image, Gamepad2,
   Activity, Gauge, Clock, Settings, Monitor, ChevronRight,
   Zap, MoveUp, MoveDown, MoveLeft, MoveRight, Layers,
   CheckCircle2, AlertCircle, FolderOpen
