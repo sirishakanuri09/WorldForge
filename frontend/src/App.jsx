@@ -1,9 +1,27 @@
 ﻿import { useState, useEffect, useRef } from "react";
 import {
-  Globe, Upload, Play, Square, Image, Gamepad2,
-  Activity, Gauge, Clock, Settings, Monitor, ChevronRight,
-  Zap, MoveUp, MoveDown, MoveLeft, MoveRight, Layers,
-  CheckCircle2, AlertCircle, FolderOpen
+  Globe,
+  Upload,
+  Play,
+  Square,
+  Image as ImageIcon,
+  Gamepad2,
+  Activity,
+  Gauge,
+  Clock,
+  Settings,
+  Monitor,
+  ChevronRight,
+  Zap,
+  MoveUp,
+  MoveDown,
+  MoveLeft,
+  MoveRight,
+  Layers,
+  CheckCircle2,
+  AlertCircle,
+  FolderOpen,
+  X,
 } from "lucide-react";
 import "./App.css";
 
@@ -15,177 +33,492 @@ function App() {
   const [latency, setLatency] = useState(0);
   const [frames, setFrames] = useState(0);
   const [error, setError] = useState("");
-
   const inputRef = useRef(null);
 
+  // Release the previous uploaded image URL when it changes or the app closes.
   useEffect(() => {
-    if (!running) return;
+    return () => {
+      if (image) {
+        URL.revokeObjectURL(image);
+      }
+    };
+  }, [image]);
+
+  // Demo simulation metrics.
+  useEffect(() => {
+    if (!running) return undefined;
+
     const timer = setInterval(() => {
       setFps(Math.floor(24 + Math.random() * 7));
       setLatency(Math.floor(35 + Math.random() * 30));
-      setFrames(v => v + 1);
+      setFrames((current) => current + 1);
     }, 1000);
+
     return () => clearInterval(timer);
   }, [running]);
 
+  // Keyboard controls: W, A, S, D.
+     // Keyboard controls: W, A, S, D.
   useEffect(() => {
-    const keys = {
-      w: "Forward", a: "Left",
-      s: "Backward", d: "Right"
+    if (!running) return undefined;
+
+    const directions = {
+      KeyW: "Forward",
+      KeyA: "Left",
+      KeyS: "Backward",
+      KeyD: "Right",
     };
 
-    const down = e => {
-      if (e.target.tagName === "INPUT") return;
-      const value = keys[e.key.toLowerCase()];
-      if (value) {
-        e.preventDefault();
-        setDirection(value);
+    const handleKeyDown = (event) => {
+      const target = event.target;
+
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+      ) {
+        return;
+      }
+
+      const movement = directions[event.code];
+
+      if (movement) {
+        event.preventDefault();
+        setDirection(movement);
       }
     };
 
-    const up = e => {
-      if (keys[e.key.toLowerCase()]) setDirection("None");
-    };
+    window.addEventListener("keydown", handleKeyDown);
 
-    window.addEventListener("keydown", down);
-    window.addEventListener("keyup", up);
     return () => {
-      window.removeEventListener("keydown", down);
-      window.removeEventListener("keyup", up);
+      window.removeEventListener("keydown", handleKeyDown);
     };
-  }, []);
+  }, [running]);
+  const uploadImage = (event) => {
+    const file = event.target.files?.[0];
 
-  const uploadImage = e => {
-    const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      setError("Please upload a valid image.");
+      setError("Please select a valid image file.");
+      event.target.value = "";
       return;
     }
-    setError("");
-    setImage(URL.createObjectURL(file));
-    setFrames(0);
-  };
 
-  const start = () => {
-    if (!image) {
-      setError("Upload an environment image before starting.");
-      return;
-    }
-    setError("");
-    setRunning(true);
-  };
+    const imageUrl = URL.createObjectURL(file);
 
-  const stop = () => {
+    setImage(imageUrl);
     setRunning(false);
     setDirection("None");
     setFps(0);
+    setLatency(0);
+    setFrames(0);
+    setError("");
+    event.target.value = "";
+  };
+
+  const removeImage = () => {
+    setImage(null);
+    setRunning(false);
+    setDirection("None");
+    setFps(0);
+    setLatency(0);
+    setFrames(0);
+    setError("");
+
+    if (inputRef.current) {
+      inputRef.current.value = "";
+    }
+  };
+
+  const startSimulation = () => {
+    if (!image) {
+      setError("Please upload an environment image before starting.");
+      return;
+    }
+
+    setError("");
+    setDirection("None");
+    setFps(0);
+    setLatency(0);
+    setFrames(0);
+    setRunning(true);
+  };
+
+  const stopSimulation = () => {
+    setRunning(false);
+    setDirection("None");
+    setFps(0);
+    setLatency(0);
+  };
+
+  const moveStart = (movement) => {
+    if (running) {
+      setDirection(movement);
+    }
+  };
+
+  const moveEnd = () => {
+    setDirection("None");
   };
 
   return (
     <div className="app">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-icon"><Globe size={25}/></div>
-          <div><h2>WorldForge</h2><span>WORLD SIMULATOR</span></div>
+          <div className="brand-icon">
+            <Globe size={24} />
+          </div>
+          <div>
+            <h2>WorldForge</h2>
+            <span>WORLD MODEL v1.0</span>
+          </div>
         </div>
 
-        <div className="nav-label">WORKSPACE</div>
-        <div className="nav-item active"><Monitor size={18}/> Dashboard</div>
-        <div className="nav-item"><Image size={18}/> Environment</div>
-        <div className="nav-item"><Gamepad2 size={18}/> Controls</div>
-        <div className="nav-item"><Layers size={18}/> World Comparison</div>
+        <nav>
+          <div className="nav-item active">
+            <Monitor size={18} />
+            <span>Dashboard</span>
+            <ChevronRight size={16} />
+          </div>
+        </nav>
 
         <div className="sidebar-bottom">
-          <div className="connection"><span className="green-dot"/> Frontend Online</div>
-          <div className="profile"><div className="avatar">WF</div><div><b>WorldForge</b><small>Member 1 Workspace</small></div></div>
+          <div className="nav-item">
+            <Settings size={18} />
+            <span>Settings</span>
+          </div>
+          <div className="sidebar-version">ACTION-CONDITIONED WORLD MODEL</div>
         </div>
       </aside>
 
       <main className="main">
         <header className="topbar">
-          <div><span className="breadcrumb">Workspace</span><ChevronRight size={14}/><b>Dashboard</b></div>
-          <div className="top-status"><span className="green-dot"/> SYSTEM READY</div>
+          <div>
+            <span className="topbar-label">SIMULATION WORKSPACE</span>
+            <h3>World Model Dashboard</h3>
+          </div>
+
+          <div className="status-indicator">
+            <span className={`status-dot ${running ? "active" : ""}`} />
+            {running ? "Simulation Running" : "System Idle"}
+          </div>
         </header>
 
-        <section className="content">
-          <div className="heading">
+        <div className="content">
+          <section className="heading">
             <div>
-              <div className="eyebrow">ACTION-CONDITIONED WORLD MODEL</div>
               <h1>Simulation Dashboard</h1>
-              <p>Upload an environment, control the world, and monitor simulation.</p>
+              <p>
+                Upload an environment, control the world, and monitor
+                simulation.
+              </p>
             </div>
-            <div className="version">WORLD MODEL <b>v1.0</b></div>
-          </div>
+          </section>
 
-          {error && <div className="error"><AlertCircle size={18}/>{error}<button onClick={()=>setError("")}>×</button></div>}
-
-          <div className="metrics">
-            <div className="metric"><div className="metric-icon purple"><Activity/></div><div><small>SIMULATION STATUS</small><h3>{running ? "Running" : "Idle"}</h3><span>{running ? "Processing demo session" : "Waiting to start"}</span></div></div>
-            <div className="metric"><div className="metric-icon blue"><Gauge/></div><div><small>FPS</small><h3>{fps}</h3><span>Frames per second</span></div></div>
-            <div className="metric"><div className="metric-icon orange"><Clock/></div><div><small>LATENCY</small><h3>{latency} ms</h3><span>Demo measurement</span></div></div>
-            <div className="metric"><div className="metric-icon green"><Layers/></div><div><small>FRAMES</small><h3>{frames}</h3><span>Session frames</span></div></div>
-          </div>
-
-          <div className="section-title"><h2><Image size={19}/> Environment Setup</h2><span>01 / INPUT</span></div>
-          <div className="upload-card">
-            <div className="upload-info">
-              <h3>Starting Environment</h3>
-              <p>Upload an image to define the initial world state.</p>
-              <button className="primary-btn" onClick={()=>inputRef.current.click()}><Upload size={17}/> Upload Image</button>
-              <input ref={inputRef} type="file" accept="image/*" hidden onChange={uploadImage}/>
-              <small>Supported formats: PNG, JPG, WEBP</small>
-              {image && <div className="success-text"><CheckCircle2 size={15}/> Image uploaded successfully</div>}
+          <section className="metrics">
+            <div className="metric">
+              <div className="metric-top">
+                <span>SIMULATION STATUS</span>
+                <Activity size={19} />
+              </div>
+              <h2 className={running ? "running-text" : ""}>
+                {running ? "Running" : "Idle"}
+              </h2>
+              <p>{running ? "Simulation in progress" : "Waiting to start"}</p>
             </div>
-            <div className="image-preview">
-              {image ? <img src={image} alt="Environment preview"/> :
-                <div className="empty"><FolderOpen size={36}/><b>No environment selected</b><span>Upload a starting image to continue</span></div>}
-            </div>
-          </div>
 
-          <div className="workspace-grid">
-            <section>
-              <div className="section-title"><h2><Gamepad2 size={19}/> Action Controls</h2><span>02 / MOVEMENT</span></div>
+            <div className="metric">
+              <div className="metric-top">
+                <span>FPS</span>
+                <Gauge size={19} />
+              </div>
+              <h2>{fps}</h2>
+              <p>Demo measurement</p>
+            </div>
+
+            <div className="metric">
+              <div className="metric-top">
+                <span>LATENCY</span>
+                <Clock size={19} />
+              </div>
+              <h2>{latency} ms</h2>
+              <p>Demo measurement</p>
+            </div>
+
+            <div className="metric">
+              <div className="metric-top">
+                <span>FRAMES</span>
+                <Layers size={19} />
+              </div>
+              <h2>{frames}</h2>
+              <p>Session frames</p>
+            </div>
+          </section>
+
+          <section className="upload-section">
+            <div className="section-heading">
+              <div>
+                <h2>Environment Setup</h2>
+                <p>Upload an image to use as your simulation environment.</p>
+              </div>
+            </div>
+
+            <div className="upload-card">
+              <div className="upload-info">
+                <div className="upload-icon">
+                  <ImageIcon size={24} />
+                </div>
+                <h3>{image ? "Environment Uploaded" : "Upload Environment"}</h3>
+                <p>
+                  {image
+                    ? "Your environment image is ready."
+                    : "Choose an image file to initialize your world."}
+                </p>
+
+                <input
+                  ref={inputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={uploadImage}
+                  hidden
+                />
+
+                <button
+                  className="primary-button"
+                  onClick={() => inputRef.current?.click()}
+                >
+                  <Upload size={17} />
+                  {image ? "Replace Image" : "Choose Image"}
+                </button>
+
+                {image && (
+                  <button className="remove-button" onClick={removeImage}>
+                    <X size={16} />
+                    Remove Image
+                  </button>
+                )}
+              </div>
+
+              <div className="image-preview">
+                {image ? (
+                  <img src={image} alt="Uploaded environment" />
+                ) : (
+                  <div className="preview-empty">
+                    <FolderOpen size={38} />
+                    <span>No environment selected</span>
+                    <small>Supported formats: JPG, PNG, WEBP</small>
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {error && (
+            <div className="error">
+              <AlertCircle size={18} />
+              <span>{error}</span>
+              <button onClick={() => setError("")} aria-label="Dismiss error">
+                <X size={16} />
+              </button>
+            </div>
+          )}
+
+          <section className="workspace-section">
+            <div className="section-heading">
+              <div>
+                <h2>Simulation Controls</h2>
+                <p>Control the environment using keyboard or buttons.</p>
+              </div>
+            </div>
+
+            <div className="workspace-grid">
               <div className="panel controls-panel">
-                <div className="control-header"><div><b>Keyboard Navigation</b><p>Use W, A, S, D to control movement</p></div><span className="key-status">LIVE INPUT</span></div>
+                <div className="panel-heading">
+                  <div>
+                    <Gamepad2 size={20} />
+                    <h3>Movement Controls</h3>
+                  </div>
+                  <span className="control-tag">WASD</span>
+                </div>
+
+                <p className="panel-description">
+                  Use W, A, S, D keys or press and hold the buttons.
+                </p>
+
                 <div className="keyboard">
-                  <button className={direction==="Forward"?"pressed":""} onClick={()=>setDirection("Forward")}>W<MoveUp size={17}/></button>
-                  <div className="key-row">
-                    <button className={direction==="Left"?"pressed":""} onClick={()=>setDirection("Left")}>A<MoveLeft size={17}/></button>
-                    <button className={direction==="Backward"?"pressed":""} onClick={()=>setDirection("Backward")}>S<MoveDown size={17}/></button>
-                    <button className={direction==="Right"?"pressed":""} onClick={()=>setDirection("Right")}>D<MoveRight size={17}/></button>
+                  <button
+                    onMouseDown={() => moveStart("Forward")}
+                    onMouseUp={moveEnd}
+                    onMouseLeave={moveEnd}
+                    onTouchStart={() => moveStart("Forward")}
+                    onTouchEnd={moveEnd}
+                    aria-label="Move forward"
+                  >
+                    <MoveUp size={22} />
+                    <span>W</span>
+                  </button>
+
+                  <div className="keyboard-row">
+                    <button
+                      onMouseDown={() => moveStart("Left")}
+                      onMouseUp={moveEnd}
+                      onMouseLeave={moveEnd}
+                      onTouchStart={() => moveStart("Left")}
+                      onTouchEnd={moveEnd}
+                      aria-label="Move left"
+                    >
+                      <MoveLeft size={22} />
+                      <span>A</span>
+                    </button>
+
+                    <button
+                      onMouseDown={() => moveStart("Backward")}
+                      onMouseUp={moveEnd}
+                      onMouseLeave={moveEnd}
+                      onTouchStart={() => moveStart("Backward")}
+                      onTouchEnd={moveEnd}
+                      aria-label="Move backward"
+                    >
+                      <MoveDown size={22} />
+                      <span>S</span>
+                    </button>
+
+                    <button
+                      onMouseDown={() => moveStart("Right")}
+                      onMouseUp={moveEnd}
+                      onMouseLeave={moveEnd}
+                      onTouchStart={() => moveStart("Right")}
+                      onTouchEnd={moveEnd}
+                      aria-label="Move right"
+                    >
+                      <MoveRight size={22} />
+                      <span>D</span>
+                    </button>
                   </div>
                 </div>
-                <div className="direction"><span>Current Direction</span><b>{direction}</b></div>
-                <button className="reset-btn" onClick={()=>setDirection("None")}>Reset Direction</button>
-              </div>
-            </section>
 
-            <section>
-              <div className="section-title"><h2><Zap size={19}/> Simulation Control</h2><span>03 / ENGINE</span></div>
+                <div className="direction">
+                  <span>ACTIVE DIRECTION</span>
+                  <strong>{direction}</strong>
+                </div>
+              </div>
+
               <div className="panel simulation-panel">
-                <div className="sim-status"><div className={running?"pulse":""}/><span>{running?"Simulation Active":"Simulation Inactive"}</span></div>
-                <p>{running?"Demo session is running.":"Upload an environment to begin your session."}</p>
-                <button className="start-btn" onClick={start} disabled={running}><Play size={17} fill="currentColor"/> Start Simulation</button>
-                <button className="stop-btn" onClick={stop} disabled={!running}><Square size={16} fill="currentColor"/> Stop Simulation</button>
-                <div className="sim-note"><Settings size={15}/> Demo mode · Backend not connected</div>
-              </div>
-            </section>
-          </div>
+                <div className="panel-heading">
+                  <div>
+                    <Zap size={20} />
+                    <h3>Simulation Control</h3>
+                  </div>
+                  <span className={`control-tag ${running ? "live-tag" : ""}`}>
+                    {running ? "LIVE" : "READY"}
+                  </span>
+                </div>
 
-          <div className="section-title comparison-title"><h2><Layers size={19}/> World Visualization</h2><span>04 / OUTPUT</span></div>
-          <div className="comparison">
-            <div className="panel world-panel">
-              <div className="world-head"><b>Ground Truth</b><span>INPUT WORLD</span></div>
-              {image?<img src={image} alt="Ground truth"/>:<div className="world-empty"><Image size={30}/>Upload an environment image</div>}
+                <p className="panel-description">
+                  Start or stop your environment simulation.
+                </p>
+
+                <div className="simulation-status">
+                  <span className={`status-dot ${running ? "active" : ""}`} />
+                  <div>
+                    <strong>{running ? "Simulation Active" : "Simulation Idle"}</strong>
+                    <p>
+                      {running
+                        ? "Demo simulation is running."
+                        : "Upload an image to get started."}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="simulation-actions">
+                  <button
+                    className="start-button"
+                    onClick={startSimulation}
+                    disabled={running}
+                  >
+                    <Play size={17} />
+                    Start Simulation
+                  </button>
+
+                  <button
+                    className="stop-button"
+                    onClick={stopSimulation}
+                    disabled={!running}
+                  >
+                    <Square size={16} />
+                    Stop Simulation
+                  </button>
+                </div>
+
+                <div className="demo-note">
+                  <AlertCircle size={15} />
+                  FPS and latency are simulated demo values.
+                </div>
+              </div>
             </div>
-            <div className="panel world-panel">
-              <div className="world-head"><b>Imagined World</b><span>MODEL OUTPUT</span></div>
-              <div className="world-empty"><Layers size={30}/>{running?"Waiting for backend-generated frames":"Simulation output will appear here"}<small>No generated frames available yet</small></div>
+          </section>
+
+          <section className="comparison-section">
+            <div className="section-heading">
+              <div>
+                <h2>World Visualization</h2>
+                <p>Compare the uploaded environment and generated world.</p>
+              </div>
             </div>
-          </div>
-          <footer>WORLDFORGE <span>·</span> FRONTEND DEVELOPMENT <span>·</span> MEMBER 1</footer>
-        </section>
+
+            <div className="comparison">
+              <div className="world-panel">
+                <div className="world-panel-heading">
+                  <h3>
+                    <ImageIcon size={18} />
+                    Ground Truth
+                  </h3>
+                  <span>INPUT</span>
+                </div>
+
+                <div className="world-empty">
+                  {image ? (
+                    <img src={image} alt="Ground truth environment" />
+                  ) : (
+                    <>
+                      <ImageIcon size={34} />
+                      <p>Upload an environment image</p>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="world-panel">
+                <div className="world-panel-heading">
+                  <h3>
+                    <Zap size={18} />
+                    Imagined World
+                  </h3>
+                  <span>OUTPUT</span>
+                </div>
+
+                <div className="world-empty">
+                  <div className="imagined-placeholder">
+                    <Globe size={38} />
+                    <p>Backend not connected</p>
+                    <small>
+                      Generated world visualization will appear here after
+                      backend integration.
+                    </small>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <footer className="footer">
+            <span>WorldForge · Action-Conditioned World Model</span>
+            <span>
+              <CheckCircle2 size={14} />
+              Frontend Demo
+            </span>
+          </footer>
+        </div>
       </main>
     </div>
   );
