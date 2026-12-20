@@ -8,3 +8,13 @@ dist-ssr/
 .DS_Store
 .vscode/
 .idea/
+
+# WorldForge backend
+backend/.venv/
+backend/uploads/
+backend/__pycache__/
+backend/*.log
+
+# Local backup files
+frontend/*.backup*
+frontend/*.before-backend*
