@@ -33,6 +33,7 @@ function App() {
   const [error, setError] = useState("");
   const [backendConnected, setBackendConnected] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [simulationLoading, setSimulationLoading] = useState(false);
   const [actionCount, setActionCount] = useState(0);
   const inputRef = useRef(null);
 
@@ -196,32 +197,36 @@ function App() {
       return;
     }
 
+    if (simulationLoading || running) return;
+
+    setSimulationLoading(true);
     try {
       setError("");
-      const data = await apiRequest("/simulation/start", {
-        method: "POST",
-      });
-
+      const data = await apiRequest("/simulation/start", { method: "POST" });
       setRunning(data.status === "running");
       setDirection("None");
       setLatency(0);
       setActionCount(0);
     } catch (err) {
       setError(err.message || "Could not start simulation.");
+    } finally {
+      setSimulationLoading(false);
     }
   };
 
   const stopSimulation = async () => {
-    try {
-      await apiRequest("/simulation/stop", {
-        method: "POST",
-      });
+    if (simulationLoading || !running) return;
 
+    setSimulationLoading(true);
+    try {
+      await apiRequest("/simulation/stop", { method: "POST" });
       setRunning(false);
       setDirection("None");
       setLatency(0);
     } catch (err) {
       setError(err.message || "Could not stop simulation.");
+    } finally {
+      setSimulationLoading(false);
     }
   };
 
@@ -544,19 +549,19 @@ function App() {
                   <button
                     className="start-button"
                     onClick={startSimulation}
-                    disabled={running}
+                    disabled={running || simulationLoading}
                   >
                     <Play size={17} />
-                    Start Simulation
+                    {simulationLoading ? "Starting..." : "Start Simulation"}
                   </button>
 
                   <button
                     className="stop-button"
                     onClick={stopSimulation}
-                    disabled={!running}
+                    disabled={!running || simulationLoading}
                   >
                     <Square size={16} />
-                    Stop Simulation
+                    {simulationLoading ? "Stopping..." : "Stop Simulation"}
                   </button>
                 </div>
 
@@ -635,3 +640,4 @@ function App() {
 }
 
 export default App;
+
