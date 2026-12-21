@@ -18,3 +18,5 @@ backend/*.log
 # Local backup files
 frontend/*.backup*
 frontend/*.before-backend*
+
+backups/
