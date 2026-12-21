@@ -65,6 +65,22 @@ function App() {
     return () => clearInterval(timer);
   }, []);
 
+  // Synchronize simulation status with the backend.
+  useEffect(() => {
+    const syncSimulationStatus = async () => {
+      try {
+        const status = await apiRequest("/simulation/status");
+        setRunning(Boolean(status.simulation_running));
+      } catch {
+        // Keep the current UI state if status synchronization fails.
+      }
+    };
+
+    syncSimulationStatus();
+    const timer = setInterval(syncSimulationStatus, 5000);
+
+    return () => clearInterval(timer);
+  }, []);
   // Release the previous uploaded image URL when it changes or the app closes.
   useEffect(() => {
     return () => {
@@ -639,5 +655,6 @@ function App() {
 }
 
 export default App;
+
 
 
