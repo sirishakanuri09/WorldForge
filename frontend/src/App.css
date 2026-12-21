@@ -90,3 +90,63 @@ footer span{color:#8d77ed;margin:0 6px}
 .error button{margin-left:auto;background:none;border:0;color:white}
 @media(max-width:950px){.sidebar{width:190px}.metrics{grid-template-columns:1fr 1fr}}
 @media(max-width:650px){.sidebar{width:65px;padding:18px 8px}.brand{padding:0 5px 30px}.brand h2,.brand span,.nav-label,.nav-item:not(.active),.nav-item.active{font-size:0}.brand>div:last-child,.profile>div:last-child,.connection{display:none}.nav-item{justify-content:center}.content{padding:22px 14px}.heading{align-items:flex-start;gap:10px}.heading h1{font-size:23px}.version{display:none}.metrics{grid-template-columns:1fr 1fr;gap:8px}.metric{padding:12px}.metric h3{font-size:17px}.upload-card,.workspace-grid,.comparison{grid-template-columns:1fr}.upload-card{gap:15px}.topbar{padding:0 14px}}
+
+/* Recent movement history */
+.history-panel {
+  margin-top: 20px;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.history-item {
+  display: grid;
+  grid-template-columns: 38px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: #0d1422;
+  border: 1px solid #293248;
+  border-radius: 9px;
+}
+
+.history-item strong {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #243451;
+  color: #8bb8ff;
+}
+
+.history-item span {
+  color: #e2e8f0;
+  font-size: 14px;
+}
+
+.history-item small {
+  color: #8b96aa;
+  font-size: 12px;
+}
+
+.history-empty {
+  margin-top: 16px;
+  color: #8b96aa;
+  font-size: 14px;
+}
+
+@media (max-width: 600px) {
+  .history-item {
+    grid-template-columns: 38px 1fr;
+  }
+
+  .history-item small {
+    grid-column: 2;
+  }
+}

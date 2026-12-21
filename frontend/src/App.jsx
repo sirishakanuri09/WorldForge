@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Globe,
   Upload,
@@ -35,6 +35,8 @@ function App() {
   const [uploading, setUploading] = useState(false);
   const [simulationLoading, setSimulationLoading] = useState(false);
   const [actionCount, setActionCount] = useState(0);
+  const [actionHistory, setActionHistory] = useState([]);
+  const [totalActions, setTotalActions] = useState(0);
   const inputRef = useRef(null);
 
   const apiRequest = async (endpoint, options = {}) => {
@@ -109,6 +111,32 @@ function App() {
 
     return () => clearInterval(timer);
   }, []);
+  // Load recent movement history from the backend.
+  useEffect(() => {
+    let active = true;
+
+    const loadActionHistory = async () => {
+      try {
+        const data = await apiRequest("/action/history");
+        if (!active) return;
+
+        const history = Array.isArray(data.history) ? data.history : [];
+        setActionHistory(history.slice(-8).reverse());
+        setTotalActions(Number(data.total_actions) || 0);
+      } catch {
+        // Keep the last known history if the request fails.
+      }
+    };
+
+    loadActionHistory();
+    const timer = setInterval(loadActionHistory, 5000);
+
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, []);
+
   // Release the previous uploaded image URL when it changes or the app closes.
   useEffect(() => {
     return () => {
@@ -615,6 +643,39 @@ function App() {
                 </div>
               </div>
             </div>
+
+            <div className="panel history-panel">
+              <div className="panel-heading">
+                <div>
+                  <Activity size={20} />
+                  <h3>Recent Movement History</h3>
+                </div>
+                <span className="control-tag">{totalActions} TOTAL</span>
+              </div>
+
+              <p className="panel-description">
+                Latest movements recorded by the backend.
+              </p>
+
+              {actionHistory.length > 0 ? (
+                <div className="history-list">
+                  {actionHistory.map((item, index) => (
+                    <div className="history-item" key={`${item.timestamp}-${item.action}-${index}`}>
+                      <strong>{item.action}</strong>
+                      <span>
+                        {item.action === "W" ? "Forward" :
+                          item.action === "A" ? "Left" :
+                          item.action === "S" ? "Backward" :
+                          item.action === "D" ? "Right" : "Movement"}
+                      </span>
+                      <small>{item.timestamp}</small>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="history-empty">No movement history available yet.</p>
+              )}
+            </div>
           </section>
 
           <section className="comparison-section">
@@ -683,8 +744,3 @@ function App() {
 }
 
 export default App;
-
-
-
-
-
