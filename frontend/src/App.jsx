@@ -642,7 +642,7 @@ function App() {
           </section>
 
           <footer className="footer">
-            <span>WorldForge ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· Action-Conditioned World Model</span>
+            <span>WorldForge · Action-Conditioned World Model</span>
             <span>
               <CheckCircle2 size={14} />
               Backend Integration
@@ -655,6 +655,7 @@ function App() {
 }
 
 export default App;
+
 
 
 
