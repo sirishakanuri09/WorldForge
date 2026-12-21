@@ -65,6 +65,34 @@ function App() {
     return () => clearInterval(timer);
   }, []);
 
+  // Restore previously uploaded environment image from the backend.
+  useEffect(() => {
+    let active = true;
+
+    const restoreEnvironmentImage = async () => {
+      try {
+        const response = await fetch(`${API_BASE}/environment/image`);
+        if (!response.ok) return;
+
+        const imageBlob = await response.blob();
+        const imageUrl = URL.createObjectURL(imageBlob);
+
+        if (active) {
+          setImage(imageUrl);
+        } else {
+          URL.revokeObjectURL(imageUrl);
+        }
+      } catch {
+        // No previously uploaded image is available.
+      }
+    };
+
+    restoreEnvironmentImage();
+
+    return () => {
+      active = false;
+    };
+  }, []);
   // Synchronize simulation status with the backend.
   useEffect(() => {
     const syncSimulationStatus = async () => {
@@ -655,6 +683,7 @@ function App() {
 }
 
 export default App;
+
 
 
 
