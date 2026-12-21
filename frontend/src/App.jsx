@@ -392,7 +392,7 @@ function App() {
                 <input
                   ref={inputRef}
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png"
                   onChange={uploadImage}
                   hidden
                 />
@@ -421,7 +421,7 @@ function App() {
                   <div className="preview-empty">
                     <FolderOpen size={38} />
                     <span>No environment selected</span>
-                    <small>Supported formats: JPG, PNG, WEBP</small>
+                    <small>Supported formats: JPG, PNG</small>
                   </div>
                 )}
               </div>
@@ -615,10 +615,9 @@ function App() {
                 <div className="world-empty">
                   <div className="imagined-placeholder">
                     <Globe size={38} />
-                    <p>Backend not connected</p>
+                    <p>Generated Frames Not Available</p>
                     <small>
-                      Generated world visualization will appear here after
-                      backend integration.
+                      Backend connection is active, but generated world frames are not yet provided by the simulation model.
                     </small>
                   </div>
                 </div>
@@ -640,4 +639,5 @@ function App() {
 }
 
 export default App;
+
 
