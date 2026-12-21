@@ -24,16 +24,45 @@ import {
   X,
 } from "lucide-react";
 import "./App.css";
-
+const API_BASE = "http://127.0.0.1:8000";
 function App() {
   const [image, setImage] = useState(null);
   const [running, setRunning] = useState(false);
   const [direction, setDirection] = useState("None");
-  const [fps, setFps] = useState(0);
   const [latency, setLatency] = useState(0);
-  const [frames, setFrames] = useState(0);
   const [error, setError] = useState("");
+  const [backendConnected, setBackendConnected] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [actionCount, setActionCount] = useState(0);
   const inputRef = useRef(null);
+
+  const apiRequest = async (endpoint, options = {}) => {
+    const response = await fetch(`${API_BASE}${endpoint}`, options);
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(data.detail || "Backend request failed.");
+    }
+
+    return data;
+  };
+
+  // Check whether the FastAPI backend is available.
+  useEffect(() => {
+    const checkBackend = async () => {
+      try {
+        await apiRequest("/health");
+        setBackendConnected(true);
+      } catch {
+        setBackendConnected(false);
+      }
+    };
+
+    checkBackend();
+    const timer = setInterval(checkBackend, 5000);
+
+    return () => clearInterval(timer);
+  }, []);
 
   // Release the previous uploaded image URL when it changes or the app closes.
   useEffect(() => {
@@ -44,85 +73,116 @@ function App() {
     };
   }, [image]);
 
-  // Demo simulation metrics.
-  useEffect(() => {
-    if (!running) return undefined;
-
-    const timer = setInterval(() => {
-      setFps(Math.floor(24 + Math.random() * 7));
-      setLatency(Math.floor(35 + Math.random() * 30));
-      setFrames((current) => current + 1);
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [running]);
-
   // Keyboard controls: W, A, S, D.
-     // Keyboard controls: W, A, S, D.
   useEffect(() => {
     if (!running) return undefined;
 
     const directions = {
-      KeyW: "Forward",
-      KeyA: "Left",
-      KeyS: "Backward",
-      KeyD: "Right",
+      w: { direction: "Forward", action: "W" },
+      a: { direction: "Left", action: "A" },
+      s: { direction: "Backward", action: "S" },
+      d: { direction: "Right", action: "D" },
     };
 
-    const handleKeyDown = (event) => {
+    const handleKeyDown = async (event) => {
       const target = event.target;
 
       if (
         target instanceof HTMLElement &&
         (target.isContentEditable ||
           ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
-      ) {
-        return;
-      }
+      ) return;
 
-      const movement = directions[event.code];
+      const movement = directions[event.key.toLowerCase()];
+      if (!movement || event.repeat) return;
 
-      if (movement) {
-        event.preventDefault();
-        setDirection(movement);
+      event.preventDefault();
+      setDirection(movement.direction);
+      setError("");
+
+      try {
+        const data = await apiRequest("/action", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: movement.action }),
+        });
+
+        setLatency(data.latency_ms || 0);
+        setActionCount((current) => current + 1);
+      } catch (err) {
+        setError(err.message || "Keyboard movement failed.");
       }
     };
 
-    window.addEventListener("keydown", handleKeyDown);
+    const handleKeyUp = (event) => {
+      if (["w", "a", "s", "d"].includes(event.key.toLowerCase())) {
+        setDirection("None");
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown, true);
+    document.addEventListener("keyup", handleKeyUp, true);
 
     return () => {
-      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("keydown", handleKeyDown, true);
+      document.removeEventListener("keyup", handleKeyUp, true);
     };
   }, [running]);
-  const uploadImage = (event) => {
+  const uploadImage = async (event) => {
     const file = event.target.files?.[0];
 
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setError("Please select a valid image file.");
+
+    if (!["image/jpeg", "image/png"].includes(file.type)) {
+      setError("Please select a JPG or PNG image.");
       event.target.value = "";
       return;
     }
 
-    const imageUrl = URL.createObjectURL(file);
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Image size must not exceed 5 MB.");
+      event.target.value = "";
+      return;
+    }
 
-    setImage(imageUrl);
-    setRunning(false);
-    setDirection("None");
-    setFps(0);
-    setLatency(0);
-    setFrames(0);
+    setUploading(true);
     setError("");
-    event.target.value = "";
+
+    try {
+      if (running) {
+        await apiRequest("/simulation/stop", { method: "POST" });
+        setRunning(false);
+      }
+
+      const formData = new FormData();
+      formData.append("file", file);
+
+      await apiRequest("/upload-image", {
+        method: "POST",
+        body: formData,
+      });
+
+      const imageUrl = URL.createObjectURL(file);
+
+      setImage(imageUrl);
+      setDirection("None");
+      setLatency(0);
+      setActionCount(0);
+
+      setError("");
+    } catch (err) {
+      setError(err.message || "Image upload failed.");
+    } finally {
+      setUploading(false);
+      event.target.value = "";
+    }
   };
 
   const removeImage = () => {
     setImage(null);
     setRunning(false);
     setDirection("None");
-    setFps(0);
     setLatency(0);
-    setFrames(0);
     setError("");
 
     if (inputRef.current) {
@@ -130,30 +190,75 @@ function App() {
     }
   };
 
-  const startSimulation = () => {
+  const startSimulation = async () => {
     if (!image) {
       setError("Please upload an environment image before starting.");
       return;
     }
 
-    setError("");
-    setDirection("None");
-    setFps(0);
-    setLatency(0);
-    setFrames(0);
-    setRunning(true);
+    try {
+      setError("");
+      const data = await apiRequest("/simulation/start", {
+        method: "POST",
+      });
+
+      setRunning(data.status === "running");
+      setDirection("None");
+      setLatency(0);
+      setActionCount(0);
+    } catch (err) {
+      setError(err.message || "Could not start simulation.");
+    }
   };
 
-  const stopSimulation = () => {
-    setRunning(false);
-    setDirection("None");
-    setFps(0);
-    setLatency(0);
+  const stopSimulation = async () => {
+    try {
+      await apiRequest("/simulation/stop", {
+        method: "POST",
+      });
+
+      setRunning(false);
+      setDirection("None");
+      setLatency(0);
+    } catch (err) {
+      setError(err.message || "Could not stop simulation.");
+    }
+  };
+
+  const sendAction = async (movement) => {
+    if (!running) return;
+
+    const actionCodes = {
+      Forward: "W",
+      Left: "A",
+      Backward: "S",
+      Right: "D",
+    };
+
+    const action = actionCodes[movement];
+    if (!action) return;
+
+    setDirection(movement);
+
+    try {
+      const data = await apiRequest("/action", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ action }),
+      });
+
+      setLatency(data.latency_ms || 0);
+      setActionCount((current) => current + 1);
+    } catch (err) {
+      setError(err.message || "Movement action failed.");
+    }
   };
 
   const moveStart = (movement) => {
     if (running) {
-      setDirection(movement);
+      sendAction(movement);
     }
   };
 
@@ -202,6 +307,10 @@ function App() {
             <span className={`status-dot ${running ? "active" : ""}`} />
             {running ? "Simulation Running" : "System Idle"}
           </div>
+          <div className="status-indicator">
+            <span className={`status-dot ${backendConnected ? "active" : ""}`} />
+            {backendConnected ? "Backend Connected" : "Backend Offline"}
+          </div>
         </header>
 
         <div className="content">
@@ -232,8 +341,8 @@ function App() {
                 <span>FPS</span>
                 <Gauge size={19} />
               </div>
-              <h2>{fps}</h2>
-              <p>Demo measurement</p>
+              <h2>N/A</h2>
+              <p>Backend measurement unavailable</p>
             </div>
 
             <div className="metric">
@@ -242,16 +351,16 @@ function App() {
                 <Clock size={19} />
               </div>
               <h2>{latency} ms</h2>
-              <p>Demo measurement</p>
+              <p>Backend measurement unavailable</p>
             </div>
 
             <div className="metric">
               <div className="metric-top">
-                <span>FRAMES</span>
+                <span>ACTIONS</span>
                 <Layers size={19} />
               </div>
-              <h2>{frames}</h2>
-              <p>Session frames</p>
+              <h2>{actionCount}</h2>
+              <p>Actions sent successfully</p>
             </div>
           </section>
 
@@ -286,9 +395,10 @@ function App() {
                 <button
                   className="primary-button"
                   onClick={() => inputRef.current?.click()}
+                    disabled={uploading}
                 >
                   <Upload size={17} />
-                  {image ? "Replace Image" : "Choose Image"}
+                  {uploading ? "Uploading..." : image ? "Replace Image" : "Choose Image"}
                 </button>
 
                 {image && (
@@ -452,7 +562,7 @@ function App() {
 
                 <div className="demo-note">
                   <AlertCircle size={15} />
-                  FPS and latency are simulated demo values.
+                  Movement latency is measured by the backend.
                 </div>
               </div>
             </div>
@@ -512,10 +622,10 @@ function App() {
           </section>
 
           <footer className="footer">
-            <span>WorldForge · Action-Conditioned World Model</span>
+            <span>WorldForge ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· Action-Conditioned World Model</span>
             <span>
               <CheckCircle2 size={14} />
-              Frontend Demo
+              Backend Integration
             </span>
           </footer>
         </div>
