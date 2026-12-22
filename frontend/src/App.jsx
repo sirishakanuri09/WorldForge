@@ -612,7 +612,7 @@ function App() {
                     <p>
                       {running
                         ? "Backend simulation is running."
-                        : "Upload an image to get started."}
+                        : image ? "Environment ready. Start the simulation when you are ready." : "Upload an image to get started."}
                     </p>
                   </div>
                 </div>
@@ -731,7 +731,7 @@ function App() {
           </section>
 
           <footer className="footer">
-            <span>WorldForge Â· Action-Conditioned World Model</span>
+            <span>WorldForge | Action-Conditioned World Model</span>
             <span>
               <CheckCircle2 size={14} />
               Backend Integration
