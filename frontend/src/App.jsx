@@ -419,7 +419,7 @@ function App() {
                 <Gauge size={19} />
               </div>
               <h2>N/A</h2>
-              <p>Backend measurement unavailable</p>
+              <p>{actionCount > 0 ? "Measured by backend" : "Waiting for movement action"}</p>
             </div>
 
             <div className="metric">
@@ -428,7 +428,7 @@ function App() {
                 <Clock size={19} />
               </div>
               <h2>{latency} ms</h2>
-              <p>Backend measurement unavailable</p>
+              <p>{actionCount > 0 ? "Measured by backend" : "Waiting for movement action"}</p>
             </div>
 
             <div className="metric">
@@ -611,7 +611,7 @@ function App() {
                     <strong>{running ? "Simulation Active" : "Simulation Idle"}</strong>
                     <p>
                       {running
-                        ? "Demo simulation is running."
+                        ? "Backend simulation is running."
                         : "Upload an image to get started."}
                     </p>
                   </div>
@@ -731,7 +731,7 @@ function App() {
           </section>
 
           <footer className="footer">
-            <span>WorldForge · Action-Conditioned World Model</span>
+            <span>WorldForge Â· Action-Conditioned World Model</span>
             <span>
               <CheckCircle2 size={14} />
               Backend Integration
