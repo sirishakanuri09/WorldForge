@@ -1,0 +1,28 @@
+{
+  "total_transitions": 1152,
+  "train_transitions": 912,
+  "val_transitions": 240,
+  "num_episodes": 48,
+  "train_episodes": 38,
+  "val_episodes": 10,
+  "model_resolution": [
+    32,
+    32,
+    3
+  ],
+  "preview_resolution": [
+    128,
+    128,
+    3
+  ],
+  "action_distribution": {
+    "IDLE": 54,
+    "MOVE_FORWARD": 307,
+    "MOVE_BACKWARD": 112,
+    "TURN_LEFT": 136,
+    "TURN_RIGHT": 146,
+    "PICK_OBJECT": 209,
+    "PLACE_OBJECT": 188
+  },
+  "npz_size_mb": 1.349
+}
